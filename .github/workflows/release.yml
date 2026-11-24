@@ -15,8 +15,8 @@ jobs:
     steps:
       - uses: actions/checkout@v2
 
-      - name: Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@v2
+      - name: Set up Python 3.10
+        uses: actions/setup-python@v5
         with:
           python-version: "3.10"
 
@@ -28,7 +28,7 @@ jobs:
       - name: Install poetry
         uses: snok/install-poetry@v1.2.0
         with:
-          version: 1.8.2
+          version: 2.2.1
           virtualenvs-create: false
           virtualenvs-in-project: false
 
@@ -36,16 +36,13 @@ jobs:
         run: |
           poetry install
 
-      - name: Unit tests
+      - name: Full-source line and branch coverage gate
         run: |
-          make test
+          make coverage
 
       - name: Generate updated documentation
         run: |
-          sudo apt-get install -y pandoc
-          rm -f README.rst
-          make README.rst
-          poetry run mkdocs build
+          poetry run mkdocs build --strict --site-dir build/docs
           poetry run mkdocs gh-deploy --force
 
       - name: Build and publish to PyPI

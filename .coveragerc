@@ -1,2 +1,12 @@
 [run]
 relative_files = True
+branch = True
+source = zanshinsdk
+omit = zanshinsdk/tests/*
+
+[report]
+include_namespace_packages = True
+show_missing = True
+precision = 2
+fail_under = 100
+exclude_lines =

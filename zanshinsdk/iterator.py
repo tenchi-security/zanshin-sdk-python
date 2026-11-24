@@ -4,7 +4,9 @@ This module allows persistent iteration of alerts. Some use cases include openin
 on new alerts, or even automating responses for some high-confidence alerts.
 """
 
+import json
 from abc import ABCMeta, abstractmethod
+from os.path import isfile
 from typing import Dict, Iterator
 
 from zanshinsdk import Client, validate_uuid
@@ -173,3 +175,33 @@ class AbstractPersistentAlertsIterator(Iterator):
 
     def load_alerts(self) -> Iterator[Dict]:
         return self._load_alerts()
+
+
+class _FilePersistentAlertsIterator(AbstractPersistentAlertsIterator):
+    @property
+    def filename(self):
+        return self._filename
+
+    def _load(self):
+        if isfile(self.filename):
+            with open(self.filename, "r") as f:
+                pe = json.load(f)
+                if "cursor" in pe:
+                    return PersistenceEntry(
+                        pe["organization_id"],
+                        pe[self._field_name].replace(",", " ").split(),
+                        pe["cursor"],
+                    )
+        else:
+            return None
+
+    def _save(self):
+        with open(self.filename, "w") as f:
+            pe = {
+                "organization_id": str(self.persistence_entry.organization_id),
+                self._field_name: ",".join(
+                    [str(filter_id) for filter_id in self.persistence_entry.filter_ids]
+                ),
+                "cursor": str(self.persistence_entry.cursor),
+            }
+            json.dump(pe, f)

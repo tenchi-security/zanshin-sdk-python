@@ -2,78 +2,78 @@
 
 This section contains information about how to use methods available in the Zanshin Python SDK, along with some concepts.
 
+## Scan Targets
+
+`create_organization_scan_target` accepts every kind in `ScanTargetKind`. Each `ScanTarget...` helper builds the kind-specific credential fields required by the API; plain dictionaries also work. For example, an individual Cloudflare target uses `ScanTargetCLOUDFLARE(organization_id)` to send `organizationId`, while its group's API token belongs in the group credential (`{"apiToken": "..."}`). OAuth-onboarded targets such as Zoom, Slack, and Google Workspace start with an empty credential helper. `ScanTargetORACLE` requires a private `key_value` in addition to its five identity fields. Creation includes `share={"mode": "NONE"}` and `tags=[]` unless you specify them.
+
+| Scan target helper | Required constructor arguments |
+| --- | --- |
+| `ScanTargetAZION` | `api_token` |
+| `ScanTargetAZURE_DEVOPS` | `account_id`, `account_name` |
+| `ScanTargetBITBUCKET` | `workspace_id` |
+| `ScanTargetBITDEFENDER` | `company_id`, `api_key` |
+| `ScanTargetCLOUDFLARE` | `organization_id` |
+| `ScanTargetCROWDSTRIKE_FALCON` | `base_url`, `client_id`, `client_secret` |
+| `ScanTargetDIGITAL_OCEAN` | `access_token` |
+| `ScanTargetGITLAB` | `group_id` (integer) |
+| `ScanTargetIBM_CLOUD` | `resource_group_id` |
+| `ScanTargetJAMF_PRO` | `base_url`, `client_id`, `client_secret` |
+| `ScanTargetJUMP_CLOUD` | `organization_id`, `client_id`, `client_secret` |
+| `ScanTargetMONGODB_ATLAS` | `project_id` |
+| `ScanTargetOKTA` | `base_url`, `client_id`, `private_key` |
+| `ScanTargetORACLE` | `compartment_id`, `region`, `tenancy_id`, `user_id`, `key_fingerprint`, `key_value` |
+| `ScanTargetSENTINEL_ONE` | `api_key`, `environment_url` |
+| `ScanTargetSOPHOS` | `email`, `password`, `totp_seed` |
+| `ScanTargetTREND_MICRO` | `api_token` |
+
+`ScanTargetSALESFORCE` accepts an optional `custom_url`; `ScanTargetZOOM` takes no arguments during OAuth onboarding. Group credentials use different fields: for example, MongoDB Atlas uses `{"publicKey": "...", "privateKey": "..."}`, while Cloudflare uses `{"apiToken": "..."}`.
+
+```python
+from zanshinsdk import Client, ScanTargetDOMAIN, ScanTargetKind
+
+organization_id = "00000000-0000-0000-0000-000000000000"
+domain = "your-domain.example"
+with Client() as client:
+    target = client.create_organization_scan_target(
+        organization_id,
+        ScanTargetKind.DOMAIN,
+        domain,
+        ScanTargetDOMAIN(domain),
+        share={"mode": "NONE"},
+        tags=["production"],
+        options={"scanMode": "BACKGROUND"},
+    )
+```
+
+Use `update_organization_scan_target` to change the name, schedule, sharing, tags, notification severities, options, and other documented fields. For scan target groups, use `ScanTargetGroupKind` with `create_scan_target_group`, then `create_scan_targets_from_group` to submit the selected resources. The existing `create_scan_target_by_compartments` helper constructs an Oracle resource for that endpoint.
+
 ## Onboarding
 
-Onboarding is the process of adding new Amazon Web Services (AWS) Account (Scan Targets) to your Organization in Zanshin.
-Scan Targets can be of four kinds
-- Amazon Web Services (AWS) Accounts
-- Microsoft Azure Subscriptions
-- Google Cloud Platform (GCP) Projects
-- Domains
+`onboard_scan_target` creates an AWS scan target in Zanshin and deploys the Zanshin service role with CloudFormation in that AWS account. It supports AWS only. Use `create_organization_scan_target` for other kinds.
 
 ### onboard_scan_target
 
-This method automatically creates a new Scan Targets to the Zanshin Organization informed in parameters and performs the onboard creating the roles required in your Amazon Web Services (AWS) Account.
-
-Currently using the Zanshin SDK you're only able to onboard **Amazon Web Services (AWS) Scan Targets**.
-
-> :warning: This method will deploy a CloudFormation stack in your Amazon Web Services (AWS) account. So it's required that you have `boto3` installed in your system, as well as privileges to create CloudFormation stacks and create IAM roles in the given Amazon Web Services (AWS) Account.
-> You must set up a [boto3 profile](https://boto3.amazonaws.com/v1/documentation/api/latest/guide/configuration.html#using-a-configuration-file).
-
-
-**Currently supports only Amazon Web Services (AWS) Scan Targets.**
-
-_For Amazon Web Services (AWS) Scan Target:_
-
-If boto3 is installed, creates a Scan Target for the given organization and perform the onboard.
-
-Parameters:
-
-- :param region: the Amazon Web Services (AWS) Region to deploy the CloudFormation Template of Zanshin Service Role.
-- :param organization_id: the ID of the organization to have the new Scan Target.
-- :param kind: the Kind of scan target (AWS / Amazon Web Services, GCP / Google Cloud Platform, AZURE / Microsoft Azure, DOMAIN)
-- :param name: the name of the new scan target.
-- :param credential: credentials to access the cloud account to be scanned:
-	* For Amazon Web Services (AWS) scan targets, provide the account ID in the *account* field.
-	* For Microsoft Azure scan targets, provide *applicationId*, *subscriptionId*, *directoryId* and *secret* fields.
-	* For Google Cloud Platform (GCP) scan targets, provide a *projectId* field.
-	* For DOMAIN scan targets, provide a URL in the *domain* field.
-
-- :param schedule: schedule in cron format.
-- :param boto3_profile: boto3 profile name used for CloudFormation Deployment. If none, uses \"default\" profile.
-- :param boto3_session: boto3 session used for CloudFormation Deployment. If informed, will ignore boto3_profile.
-
-Return:
-
-- :return: JSON object containing newly created scan target .
-
+`boto3` is included in the current SDK installation. Configure an [AWS profile](https://boto3.amazonaws.com/v1/documentation/api/latest/guide/configuration.html#using-a-configuration-file) with CloudFormation and IAM permissions before calling this method. Pass `boto3_profile` to select it, or pass an existing `boto3_session` instead. The method returns the created scan-target dictionary.
 
 **Usage**
 
 ```python
-from zanshinsdk import Client, ScanTargetKind, ScanTargetAWS
-import boto3
+from zanshinsdk import Client, DAILY, ScanTargetAWS, ScanTargetKind
 
-client = Client()
+organization_id = "00000000-0000-0000-0000-000000000000"
+account_id = "123456789012"  # Replace with your AWS account ID.
 
-# Zanshin Organization ID to include the Scan Target to.
-organization_id = "bd0..."
-kind = ScanTargetKind.AWS
-name = "AWS Account included via SDK"
-credential = ScanTargetAWS("418069676198")  # ID of AWS Account to onboard.
-schedule = "0 0 * * *"  # Schedule time that the scan will happen.
-region = "us-east-1" # Region to run the CloudFormation Stack responsible for onboarding.
-boto3_session = boto3.Session( # Boto3 session with adequate privileges
-    aws_access_key_id="ASIAEXAMPLEKEY",
-    aws_secret_access_key="eJs3cret",
-    aws_session_token="IQSessionToken",
-)
-
-my_new_scan_target = client.onboard_scan_target(region=region, organization_id=organization_id, kind=kind,
-                                                name=name, credential=credential, boto3_session=boto3_session,
-                                                schedule=schedule)
-
-
+with Client() as client:
+    target = client.onboard_scan_target(
+        region="us-east-1",
+        organization_id=organization_id,
+        kind=ScanTargetKind.AWS,
+        name="AWS account",
+        credential=ScanTargetAWS(account_id),
+        schedule=DAILY,
+        boto3_profile="default",
+    )
+    print(target["id"])
 ```
 ---
 

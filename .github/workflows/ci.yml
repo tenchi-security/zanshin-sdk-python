@@ -33,7 +33,7 @@ jobs:
 
       - name: Install poetry
         run: |
-          pip install poetry
+          python -m pip install poetry==2.2.1
 
       - name: Install dependencies
         run: poetry install
@@ -41,13 +41,16 @@ jobs:
       - name: Run pre-commit command
         if: matrix.os == 'ubuntu-latest'
         run: |
-          pip install poetry-plugin-export
-          poetry run pre-commit autoupdate
           poetry run pre-commit run --all-files -v
 
       - name: Unit test
         run: |
           poetry run python -m unittest discover -v
+
+      - name: Build documentation
+        if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.10'
+        run: |
+          make docs
 
       - name: Test coverage
         if: matrix.os == 'ubuntu-latest'
@@ -57,12 +60,12 @@ jobs:
       - name: Coverage comment
         id: coverage_comment
         uses: py-cov-action/python-coverage-comment-action@v3
-        if: steps.coverage_comment.outputs.COMMENT_FILE_WRITTEN == 'true' && matrix.os == 'ubuntu-latest'
+        if: matrix.os == 'ubuntu-latest'
         with:
           GITHUB_TOKEN: ${{ github.token }}
           VERBOSE: true
-          MINIMUM_GREEN: 90
-          MINIMUM_ORANGE: 60
+          MINIMUM_GREEN: 100
+          MINIMUM_ORANGE: 99
 
       - name: Store Pull Request comment to be posted
         uses: actions/upload-artifact@v4

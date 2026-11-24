@@ -1,99 +1,64 @@
-![ Coverage badge ](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/wiki/tenchi-security/zanshin-sdk-python/python-coverage-comment-action-badge.json)
-[![PyPI version shields.io](https://img.shields.io/pypi/v/zanshinsdk.svg)](https://pypi.python.org/pypi/zanshinsdk/) [![PyPI pyversions](https://img.shields.io/pypi/pyversions/zanshinsdk.svg)](https://pypi.python.org/pypi/zanshinsdk/)
+# Install and Authenticate
 
-## Setting up Credentials
+The SDK supports Python 3.10 and newer. Install it in a virtual environment so its dependencies do not affect other projects:
 
-There are three ways that the SDK handles credentials. The order of evaluation is:
-- [**1st** Client Parameters](#client-parameters)
-- [**2nd** Environment Variables](#environment-variables)
-- [**3rd** Config File](#config-file)
+```sh
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install zanshinsdk
+```
 
-### Client Parameters
+On Windows, activate with `.venv\Scripts\activate.bat` in Command Prompt or `.venv\Scripts\Activate.ps1` in PowerShell.
 
-When calling the `Client` class, you can pass the values API Key, API URL, Proxy URL and User Agent you want to use as below:
+Create an API key in the [Zanshin portal](https://zanshin.tenchisecurity.com/my-profile). Keep the key outside your source code and set it in your shell:
+
+```sh
+export ZANSHIN_API_KEY="<your-api-key>"
+```
+
+The following read-only program verifies access and lists your organizations:
 
 ```python
 from zanshinsdk import Client
 
-client = Client(api_key="my_zanshin_api_key")
-
-print(client.get_me())
+with Client(profile=None) as client:
+    print(client.get_me())
+    for organization in client.iter_organizations():
+        print(organization["id"], organization.get("name"))
 ```
 
-> :warning: These values will overwrite anything you set as Environment Variables or in the Config File.
+`profile=None` makes this first run use the environment key without reading a local config file. `Client` is synchronous. Use `with Client()` for scripts or call `client.close()` when a longer-lived process no longer needs it. The iterator makes API requests as you consume it; responses are plain dictionaries.
 
-### Environment Variables
+## Configuration
 
-You can use the following Environment Variables to configure Zanshin SDK:
-- `ZANSHIN_API_KEY`: Will setup your Zanshin credentials
-- `ZANSHIN_API_URL`: Will define the API URL. Default is `https://api.zanshin.tenchisecurity.com`
-- `ZANSHIN_USER_AGENT`: If you want to overwrite the User Agent when calling Zanshin API
-- `HTTP_PROXY | HTTPS_PROXY`: Zanshin SDK uses HTTPX under the hood, checkout the [Environment Variables](https://www.python-httpx.org/environment_variables/#proxies) section of their documentation for more use cases
+For each setting, constructor arguments take precedence over environment variables, which take precedence over the selected profile in `~/.tenchi/config`. `Client()` selects the `default` profile. If you only want constructor arguments and environment variables, use `Client(profile=None)`.
 
-#### Usage
+| Setting | Constructor argument | Environment variable | Config file key |
+| --- | --- | --- | --- |
+| API key | `api_key` | `ZANSHIN_API_KEY` | `api_key` |
+| API URL | `api_url` | `ZANSHIN_API_URL` | `api_url` |
+| User agent prefix | `user_agent` | `ZANSHIN_USER_AGENT` | `user_agent` |
+| Proxy | `proxy_url` | `HTTPS_PROXY` or `HTTP_PROXY` | `proxy_url` |
 
-```shell
-export ZANSHIN_API_KEY="eyJhbGciOiJIU..."
-```
+The API URL defaults to `https://api.zanshin.tenchisecurity.com`. `HTTPS_PROXY` takes precedence over `HTTP_PROXY`. TLS verification is enabled by default. Do not disable it to work around certificate or proxy problems.
 
-> :warning: These Environment Variables will overwrite anything you set on the Config File.
+For example, a named profile can hold a non-production endpoint and API key. Unset `ZANSHIN_API_KEY` and `ZANSHIN_API_URL` first; environment values override the profile:
 
-### Config File
-Second is by using a configuration file in the format created by the Python [RawConfigParser](https://docs.python.org/3/library/configparser.html#configparser.RawConfigParser) class.
-
-The file is located at `~/.tenchi/config`, where `~` is the [current user's home directory](https://docs.python.org/3/library/pathlib.html#pathlib.Path.home).
-
-Each section is treated as a configuration profile, and the SDK will look for a section called `default` if another is not explicitly selected.
-
-These are the supported options:
-
-* `api_key` (required) which contains the Zanshin API key obtained at the [Zanshin web portal](https://zanshin.tenchisecurity.com/my-profile).
-* `user_agent` (optional) allows you to override the default user-agent header used by the SDK when making API requests.
-* `api_url` (optional) directs the SDK to use a different API endpoint than the default (https://api.zanshin.tenchisecurity.com).
-
-This is what a minimal configuration file looks like:
 ```ini
-[default]
-api_key = abcdefghijklmnopqrstuvxyz
+[sandbox]
+api_key = <sandbox-api-key>
+api_url = https://api.example.test
 ```
-
-## The SDK
-
-The SDK uses Python 3 type hints extensively. It attempts to abstract API artifacts such as pagination by using Python generators, thus making the service easier to interact with.
-
-The network connections are done using the wonderful [httpx](https://www.python-httpx.org/) library.
-
-Currently it focuses on returning the parsed JSON values instead of converting them into native classes for higher level abstractions.
-
-The `zanshinsdk.Client` class is the main entry point of the SDK. Here is a quick example that shows information about the owner of the API key in use:
 
 ```python
 from zanshinsdk import Client
-from json import dumps
 
-client = Client()   # loads API key from the "default" profile in ~/.tenchi/config
-me = client.get_me()    # calls /me API endpoint
-print(dumps(me, indent=4))
+with Client(profile="sandbox") as client:
+    print(client.get_me())
 ```
 
-All operations call `raise_for_status` on the httpx [Response object](https://www.python-httpx.org/api/#response) internally, so any 4xx or 5xx will raise [exceptions](https://www.python-httpx.org/exceptions/).
+Protect `~/.tenchi/config` because it contains secrets. Do not commit it. You can also pass `api_key`, `api_url`, `user_agent`, and `proxy_url` directly to `Client`; environment variables and the config file are useful when the same script runs in different environments.
 
-## Installing
+## Next Steps
 
-To install the SDK, you can use `pip`. You have two options to install ZanshinSDK:
-- *Essentials*
-
-Using `pip install zanshinsdk` will install the SDK with all features exception ability to perform onboarding of new Scan Targets. For this, you'll need to install boto3.
-
-- *With Boto3*
-
-With `pip install zanshinsdk[with_boto3]` you'll automatically install [boto3](https://boto3.amazonaws.com/v1/documentation/api/latest/index.html) along with ZanshinSDK. This will enable you to perform Onboard of new Scan Targets via SDK.
-
-## Testing
-
-To run all tests call `make test` on the project root directory. Make sure there's a `[default]` profile configured, else some tests will fail.
-Also, be sure to install `boto3` and `moto[all]` or some integration tests will fail.
-
-# Support
-
-If you are a Zanshin customer and have any questions regarding the use of the service, its API or this SDK package, please get in touch via e-mail at support {at} tenchisecurity {dot} com or via the support widget on the [Zanshin Portal](https://zanshin.tenchisecurity.com).
+Try the [common workflows](workflows.md), see [scan-target credential helpers](scan-targets.md), or look up a method in the [API reference](reference.md).

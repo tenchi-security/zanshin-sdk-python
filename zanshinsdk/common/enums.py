@@ -21,26 +21,45 @@ class AlertSeverity(str, Enum):
 
 class ScanTargetKind(str, Enum):
     AWS = "AWS"
+    AZION = "AZION"
     AZURE = "AZURE"
+    AZURE_DEVOPS = "AZURE_DEVOPS"
     GCP = "GCP"
     BITBUCKET = "BITBUCKET"
+    BITDEFENDER = "BITDEFENDER"
+    CLOUDFLARE = "CLOUDFLARE"
+    CROWDSTRIKE_FALCON = "CROWDSTRIKE_FALCON"
+    DIGITAL_OCEAN = "DIGITAL_OCEAN"
     DOMAIN = "DOMAIN"
     GITHUB = "GITHUB"
     GITLAB = "GITLAB"
     GWORKSPACE = "GWORKSPACE"
     HUAWEI = "HUAWEI"
+    IBM_CLOUD = "IBM_CLOUD"
+    JAMF_PRO = "JAMF_PRO"
     JIRA = "JIRA"
+    JUMP_CLOUD = "JUMP_CLOUD"
+    MONGODB_ATLAS = "MONGODB_ATLAS"
     MS365 = "MS365"
+    OKTA = "OKTA"
     ORACLE = "ORACLE"
     SALESFORCE = "SALESFORCE"
+    SENTINEL_ONE = "SENTINEL_ONE"
     SLACK = "SLACK"
+    SOPHOS = "SOPHOS"
+    TREND_MICRO = "TREND_MICRO"
     ZENDESK = "ZENDESK"
+    ZOOM = "ZOOM"
 
 
 class ScanTargetGroupKind(str, Enum):
     ORACLE = "ORACLE"
     BITBUCKET = "BITBUCKET"
     GITLAB = "GITLAB"
+    MONGODB_ATLAS = "MONGODB_ATLAS"
+    CLOUDFLARE = "CLOUDFLARE"
+    IBM_CLOUD = "IBM_CLOUD"
+    AZURE_DEVOPS = "AZURE_DEVOPS"
 
 
 class OAuthTargetKind(str, Enum):
@@ -53,7 +72,7 @@ class OAuthTargetKind(str, Enum):
     SALESFORCE = "SALESFORCE"
 
 
-class AlertsOrderOpts(str, Enum):
+class AlertOrder(str, Enum):
     SCAN_TARGET_ID = "scanTargetId"
     RESOURCE = "resource"
     RULE = "rule"
@@ -65,13 +84,13 @@ class AlertsOrderOpts(str, Enum):
     UPDATED_AT = "updatedAt"
 
 
-class GroupedAlertOrderOpts(str, Enum):
+class GroupedAlertOrder(str, Enum):
     SEVERITY = "severity"
     RULE = "rule"
     TOTAL = "total"
 
 
-class SortOpts(str, Enum):
+class SortOrder(str, Enum):
     ASC = "ASC"
     DESC = "DESC"
 
@@ -100,10 +119,18 @@ class Day(Enum):
     SATURDAY = "SATURDAY"
 
 
-class Roles(str, Enum):
+class Role(str, Enum):
     ADMIN = "ADMIN"
 
 
-class Languages(str, Enum):
+class Language(str, Enum):
     PT_BR = "pt-BR"
     EN_US = "en-US"
+
+
+# Backward-compatible aliases for the original public names.
+AlertsOrderOpts = AlertOrder
+GroupedAlertOrderOpts = GroupedAlertOrder
+SortOpts = SortOrder
+Roles = Role
+Languages = Language

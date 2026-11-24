@@ -1,9 +1,7 @@
-This Python package contains an SDK to interact with the [API of the Zanshin SaaS service](https://api.zanshin.tenchisecurity.com) from [Tenchi Security](https://www.tenchisecurity.com).
+# Zanshin Python SDK
 
-This SDK is used to implement a command-line utility, which is available on [GitHub](https://github.com/tenchi-security/zanshin-cli) and on [PyPI](https://pypi.python.org/pypi/zanshincli/).
+The SDK provides a synchronous Python client for the [Zanshin API](https://api.zanshin.tenchisecurity.com/). Most methods return decoded JSON, and `iter_*` methods page through collections for you.
 
+Start with [installation and authentication](how-to-start.md), then use the [workflow examples](workflows.md) to list organizations, inspect alerts, and handle failures. [Scan targets](scan-targets.md) have their own guide; the [API reference](reference.md) lists the client and credential helpers.
 
-## Table Of Contents
-
-1. [Installing](how-to-start.md)
-2. [Documentation](reference.md)
+The source code and issue tracker are on [GitHub](https://github.com/tenchi-security/zanshin-sdk-python).

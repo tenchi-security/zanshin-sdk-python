@@ -39,7 +39,7 @@ class TestAlertsHistoryIterator(unittest.TestCase):
     # _load
     ###################################################
 
-    @patch("zanshinsdk.following_alerts_history.isfile")
+    @patch("zanshinsdk.iterator.isfile")
     def test_load(self, mock_is_file):
         mock_is_file.return_value = True
 

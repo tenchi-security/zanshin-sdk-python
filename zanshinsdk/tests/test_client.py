@@ -83,7 +83,7 @@ class TestClient(unittest.TestCase):
             with patch("__main__.__builtins__.open", mock_open(read_data=_data)):
                 zanshinsdk.Client(api_url=_api_url)
         except Exception as e:
-            self.assertEqual(str(e), f"Invalid API URL: {_api_url}")
+            self.assertEqual(str(e), "Invalid API URL")
 
     @patch("zanshinsdk.client.isfile")
     def test_init_api_url_from_config(self, mock_is_file):
@@ -228,7 +228,7 @@ class TestClient(unittest.TestCase):
 
             client.api_url = _new_api_url
         except Exception as e:
-            self.assertEqual(str(e), f"Invalid API URL: {_new_api_url}")
+            self.assertEqual(str(e), "Invalid API URL")
 
     @patch("zanshinsdk.client.isfile")
     def test_set_none_api_url(self, mock_is_file):
@@ -408,7 +408,11 @@ class TestClient(unittest.TestCase):
         client._request("GET", "/path")
 
         client._client.request.assert_called_once_with(
-            method="GET", url=f"{_api_url}/path", params=None, json=None
+            method="GET",
+            url=f"{_api_url}/path",
+            params=None,
+            json=None,
+            follow_redirects=False,
         )
 
     @patch("zanshinsdk.client.isfile")
@@ -428,7 +432,11 @@ class TestClient(unittest.TestCase):
         client._request("GET", "/path")
 
         client._client.request.assert_called_once_with(
-            method="GET", url=f"{_api_url}/path", params=None, json=None
+            method="GET",
+            url=f"{_api_url}/path",
+            params=None,
+            json=None,
+            follow_redirects=False,
         )
 
     ###################################################
@@ -656,7 +664,7 @@ class TestClient(unittest.TestCase):
     def test_update_organization_members(self):
         organization_id = "822f4225-43e9-4922-b6b8-8b0620bdb1e3"
         member_id = "e22f4225-43e9-4922-b6b8-8b0620bdb110"
-        role = [zanshinsdk.Roles.ADMIN]
+        role = [zanshinsdk.Role.ADMIN]
 
         self.sdk.update_organization_member(organization_id, member_id, role)
 
@@ -725,7 +733,7 @@ class TestClient(unittest.TestCase):
     def test_create_organization_members_invite(self):
         organization_id = "822f4225-43e9-4922-b6b8-8b0620bdb1e3"
         email = "juca@example.com"
-        role = [zanshinsdk.Roles.ADMIN]
+        role = [zanshinsdk.Role.ADMIN]
 
         self.sdk.create_organization_members_invite(organization_id, email, role)
 
@@ -957,6 +965,17 @@ class TestClient(unittest.TestCase):
     # Organization Scan Target
     ###################################################
 
+    def test_scan_target_kinds_have_credential_helpers(self):
+        for kind in zanshinsdk.ScanTargetKind:
+            with self.subTest(kind=kind):
+                credential_class = getattr(zanshinsdk, f"ScanTarget{kind.value}")
+                self.assertTrue(issubclass(credential_class, dict))
+
+        self.assertEqual(
+            zanshinsdk.ScanTargetCLOUDFLARE("organization-id"),
+            {"organizationId": "organization-id"},
+        )
+
     @patch("zanshinsdk.client.Client._get_organization_scan_targets_page")
     def test_iter_organization_scan_targets(self, mock_get_page):
         organization_id = "822f4225-43e9-4922-b6b8-8b0620bdb1e3"
@@ -995,6 +1014,8 @@ class TestClient(unittest.TestCase):
             body={
                 "name": name,
                 "kind": kind,
+                "share": {"mode": "NONE"},
+                "tags": [],
                 "credential": credential,
                 "schedule": {"frequency": "1d", "timeOfDay": "NIGHT"},
             },
@@ -1019,6 +1040,8 @@ class TestClient(unittest.TestCase):
             body={
                 "name": name,
                 "kind": kind,
+                "share": {"mode": "NONE"},
+                "tags": [],
                 "credential": credential,
                 "schedule": {"frequency": "1d", "timeOfDay": "NIGHT"},
             },
@@ -1041,6 +1064,8 @@ class TestClient(unittest.TestCase):
             body={
                 "name": name,
                 "kind": kind,
+                "share": {"mode": "NONE"},
+                "tags": [],
                 "credential": credential,
                 "schedule": {"frequency": "1d", "timeOfDay": "NIGHT"},
             },
@@ -1063,6 +1088,8 @@ class TestClient(unittest.TestCase):
             body={
                 "name": name,
                 "kind": kind,
+                "share": {"mode": "NONE"},
+                "tags": [],
                 "credential": credential,
                 "schedule": {"frequency": "1d", "timeOfDay": "NIGHT"},
             },
@@ -1085,8 +1112,59 @@ class TestClient(unittest.TestCase):
             body={
                 "name": name,
                 "kind": kind,
+                "share": {"mode": "NONE"},
+                "tags": [],
                 "credential": credential,
                 "schedule": {"frequency": "1d", "timeOfDay": "NIGHT"},
+            },
+        )
+
+    def test_create_organization_scan_target_with_current_fields(self):
+        organization_id = "822f4225-43e9-4922-b6b8-8b0620bdb1e3"
+        group_id = "e22f4225-43e9-4922-b6b8-8b0620bdb110"
+        self.sdk.create_organization_scan_target(
+            organization_id,
+            zanshinsdk.ScanTargetKind.CLOUDFLARE,
+            "Edge account",
+            zanshinsdk.ScanTargetCLOUDFLARE("organization-id"),
+            {"frequency": "1d", "timeOfDay": "NIGHT"},
+            share={"mode": "FOLLOWERS", "followerIds": [organization_id]},
+            tags=["production"],
+            notification=[zanshinsdk.AlertSeverity.HIGH],
+            options={"scanMode": "BACKGROUND"},
+            group_id=group_id,
+        )
+
+        self.sdk._request.assert_called_once_with(
+            "POST",
+            f"/organizations/{organization_id}/scantargets",
+            body={
+                "name": "Edge account",
+                "kind": zanshinsdk.ScanTargetKind.CLOUDFLARE,
+                "credential": {"organizationId": "organization-id"},
+                "schedule": {"frequency": "1d", "timeOfDay": "NIGHT"},
+                "share": {"mode": "FOLLOWERS", "followerIds": [organization_id]},
+                "tags": ["production"],
+                "notification": [zanshinsdk.AlertSeverity.HIGH],
+                "options": {"scanMode": "BACKGROUND"},
+                "groupId": group_id,
+            },
+        )
+
+    def test_create_organization_scan_target_without_credential_or_schedule(self):
+        organization_id = "822f4225-43e9-4922-b6b8-8b0620bdb1e3"
+        self.sdk.create_organization_scan_target(
+            organization_id, zanshinsdk.ScanTargetKind.OKTA, "Identity", schedule=None
+        )
+
+        self.sdk._request.assert_called_once_with(
+            "POST",
+            f"/organizations/{organization_id}/scantargets",
+            body={
+                "name": "Identity",
+                "kind": zanshinsdk.ScanTargetKind.OKTA,
+                "share": {"mode": "NONE"},
+                "tags": [],
             },
         )
 
@@ -1116,6 +1194,40 @@ class TestClient(unittest.TestCase):
             body={
                 "name": name,
                 "schedule": {"frequency": "1d", "timeOfDay": "NIGHT"},
+            },
+        )
+
+    def test_update_organization_scan_target_with_current_fields(self):
+        organization_id = "822f4225-43e9-4922-b6b8-8b0620bdb1e3"
+        scan_target_id = "e22f4225-43e9-4922-b6b8-8b0620bdb110"
+        group_id = "a22f4225-43e9-4922-b6b8-8b0620bdb110"
+        self.sdk.update_organization_scan_target(
+            organization_id,
+            scan_target_id,
+            options={"scanMode": "MANAGED"},
+            group_id=group_id,
+            account="example.com",
+            credential={"token": "new-token"},
+            status="ACTIVE",
+            notification=[],
+            share={"mode": "NONE"},
+            tags=[],
+            status_reason="Checked",
+        )
+
+        self.sdk._request.assert_called_once_with(
+            "PUT",
+            f"/organizations/{organization_id}/scantargets/{scan_target_id}",
+            body={
+                "options": {"scanMode": "MANAGED"},
+                "groupId": group_id,
+                "account": "example.com",
+                "credential": {"token": "new-token"},
+                "status": "ACTIVE",
+                "notification": [],
+                "share": {"mode": "NONE"},
+                "tags": [],
+                "statusReason": "Checked",
             },
         )
 
@@ -1371,6 +1483,27 @@ class TestClient(unittest.TestCase):
             body={"name": name},
         )
 
+    def test_update_scan_target_group_schedule_and_notification(self):
+        organization_id = "822f4225-43e9-4922-b6b8-8b0620bdb1e3"
+        group_id = "e22f4225-43e9-4922-b6b8-8b0620bdb110"
+        self.sdk.update_scan_target_group(
+            organization_id,
+            group_id,
+            "Shared projects",
+            schedule={"frequency": "1d", "timeOfDay": "NIGHT"},
+            notification=[zanshinsdk.AlertSeverity.CRITICAL],
+        )
+
+        self.sdk._request.assert_called_once_with(
+            "PUT",
+            f"/organizations/{organization_id}/scantargetgroups/{group_id}",
+            body={
+                "name": "Shared projects",
+                "schedule": {"frequency": "1d", "timeOfDay": "NIGHT"},
+                "notification": [zanshinsdk.AlertSeverity.CRITICAL],
+            },
+        )
+
     def test_create_scan_target_group_should_call_api_with_valid_kind(self):
         organization_id = "822f4225-43e9-4922-b6b8-8b0620bdb1e3"
         kind = zanshinsdk.ScanTargetKind.BITBUCKET
@@ -1382,6 +1515,29 @@ class TestClient(unittest.TestCase):
             "POST",
             f"/organizations/{organization_id}/scantargetgroups",
             body={"name": name, "kind": kind},
+        )
+
+    def test_create_scan_target_group_with_current_kind_and_fields(self):
+        organization_id = "822f4225-43e9-4922-b6b8-8b0620bdb1e3"
+        self.sdk.create_scan_target_group(
+            organization_id,
+            zanshinsdk.ScanTargetGroupKind.MONGODB_ATLAS,
+            "Mongo projects",
+            credential={"publicKey": "public", "privateKey": "private"},
+            schedule=zanshinsdk.DAILY,
+            notification=[zanshinsdk.AlertSeverity.HIGH],
+        )
+
+        self.sdk._request.assert_called_once_with(
+            "POST",
+            f"/organizations/{organization_id}/scantargetgroups",
+            body={
+                "name": "Mongo projects",
+                "kind": zanshinsdk.ScanTargetGroupKind.MONGODB_ATLAS,
+                "credential": {"publicKey": "public", "privateKey": "private"},
+                "schedule": {"frequency": "1d", "timeOfDay": "NIGHT"},
+                "notification": [zanshinsdk.AlertSeverity.HIGH],
+            },
         )
 
     def test_create_scan_target_group_should_throw_exception_with_invalid_kind(self):
@@ -1441,14 +1597,35 @@ class TestClient(unittest.TestCase):
             organization_id, scan_target_group_id, name, ocid
         )
 
-        compartments = [{"name": name, "ocid": ocid}]
-
-        body = {"compartments": compartments}
+        body = {
+            "scanTargets": [
+                {"name": name, "ocid": ocid, "share": {"mode": "NONE"}, "tags": []}
+            ]
+        }
 
         self.sdk._request.assert_called_once_with(
             "POST",
             f"/organizations/{organization_id}/scantargetgroups/{scan_target_group_id}/targets",
             body=body,
+        )
+
+    def test_create_scan_targets_from_group(self):
+        organization_id = "822f4225-43e9-4922-b6b8-8b0620bdb1e3"
+        group_id = "322f4225-43e9-4922-b6b8-8b0620bdb110"
+        targets = [
+            {
+                "projectName": "Atlas project",
+                "projectId": "project-1",
+                "tags": ["production"],
+                "share": {"mode": "NONE"},
+            }
+        ]
+        self.sdk.create_scan_targets_from_group(organization_id, group_id, targets)
+
+        self.sdk._request.assert_called_once_with(
+            "POST",
+            f"/organizations/{organization_id}/scantargetgroups/{group_id}/targets",
+            body={"scanTargets": targets},
         )
 
     def test_iter_scan_targets_from_group(self):
@@ -1514,6 +1691,19 @@ class TestClient(unittest.TestCase):
             self.sdk.delete_organization_scan_target_group("", scan_target_id_group)
         with self.assertRaises(ValueError):
             self.sdk.delete_organization_scan_target_group("foo", scan_target_id_group)
+
+    def test_delete_organization_scan_target_group_with_targets(self):
+        organization_id = "822f4225-43e9-4922-b6b8-8b0620bdb1e3"
+        group_id = "e22f4225-43e9-4922-b6b8-8b0620bdb110"
+        self.sdk.delete_organization_scan_target_group(
+            organization_id, group_id, delete_scan_targets=True
+        )
+
+        self.sdk._request.assert_called_once_with(
+            "DELETE",
+            f"/organizations/{organization_id}/scantargetgroups/{group_id}",
+            params={"deleteScanTargets": True},
+        )
 
     def test_get_scan_target_group_script(self):
         organization_id = "822f4225-43e9-4922-b6b8-8b0620bdb1e3"
@@ -1592,6 +1782,42 @@ class TestClient(unittest.TestCase):
                 "foo", scan_target_group_id, credential
             )
 
+    def test_sign_scan_target_group(self):
+        organization_id = "822f4225-43e9-4922-b6b8-8b0620bdb1e3"
+        group_id = "e22f4225-43e9-4922-b6b8-8b0620bdb110"
+        credential = {"apiToken": "token"}
+        self.sdk._request.return_value.json.side_effect = AssertionError(
+            "204 has no JSON"
+        )
+        result = self.sdk.sign_scan_target_group(organization_id, group_id, credential)
+
+        self.assertIsNone(result)
+
+        self.sdk._request.assert_called_once_with(
+            "POST",
+            f"/organizations/{organization_id}/scantargetgroups/{group_id}",
+            body={"credential": credential},
+        )
+
+    def test_update_scan_target_group_credential(self):
+        organization_id = "822f4225-43e9-4922-b6b8-8b0620bdb1e3"
+        group_id = "e22f4225-43e9-4922-b6b8-8b0620bdb110"
+        credential = {"apiToken": "new-token"}
+        self.sdk._request.return_value.json.side_effect = AssertionError(
+            "204 has no JSON"
+        )
+        result = self.sdk.update_scan_target_group_credential(
+            organization_id, group_id, credential
+        )
+
+        self.assertIsNone(result)
+
+        self.sdk._request.assert_called_once_with(
+            "PUT",
+            f"/organizations/{organization_id}/scantargetgroups/{group_id}/credential",
+            body={"credential": credential},
+        )
+
     ###################################################
     # Alerts
     ###################################################
@@ -1599,7 +1825,7 @@ class TestClient(unittest.TestCase):
     def test_get_alerts_page(self):
         organization_id = "822f4225-43e9-4922-b6b8-8b0620bdb1e3"
         scan_target_ids = ["421cfe8a-1777-4000-a000-f836dfdfcfb8"]
-        order = zanshinsdk.AlertsOrderOpts.SEVERITY
+        order = zanshinsdk.AlertOrder.SEVERITY
         scan_target_tags = None
         include_empty_scan_target_tags = None
         cursor = "eyJpZCI6IjAyYWQxOGU3LTY1ODUtNDAwMC1hMDAwLWY2YTQzMTFlYzI4NyJ9"
@@ -1677,7 +1903,7 @@ class TestClient(unittest.TestCase):
     def test_get_following_alerts_page(self):
         organization_id = "822f4225-43e9-4922-b6b8-8b0620bdb1e3"
         following_ids = ["421cfe8a-1777-4000-a000-f836dfdfcfb8"]
-        order = zanshinsdk.AlertsOrderOpts.SEVERITY
+        order = zanshinsdk.AlertOrder.SEVERITY
         following_tags = None
         include_empty_following_tags = None
         cursor = "eyJpZCI6IjAyYWQxOGU3LTY1ODUtNDAwMC1hMDAwLWY2YTQzMTFlYzI4NyJ9"
@@ -1698,7 +1924,7 @@ class TestClient(unittest.TestCase):
             "POST",
             f"/organizations/{organization_id}/followings/alerts",
             body={
-                "order": zanshinsdk.AlertsOrderOpts.SEVERITY.value,
+                "order": zanshinsdk.AlertOrder.SEVERITY.value,
                 "followingIds": following_ids,
                 "severities": ["CRITICAL", "HIGH"],
                 "openedAtStart": "2025-01-10T00:00:00",
@@ -1749,7 +1975,7 @@ class TestClient(unittest.TestCase):
     def test_get_alerts_history_page(self):
         organization_id = "822f4225-43e9-4922-b6b8-8b0620bdb1e3"
         page_size = 100
-        language = zanshinsdk.Languages.EN_US
+        language = zanshinsdk.Language.EN_US
         cursor = "12345678"
 
         self.sdk._get_alerts_history_page(
@@ -1813,15 +2039,19 @@ class TestClient(unittest.TestCase):
         organization_id = "822f4225-43e9-4922-b6b8-8b0620bdb1e3"
         page_size = 1
 
-        request.return_value = {
-            "data": [{"cursor": 1}],
-        }
+        request.side_effect = [
+            {"data": [{"cursor": 1}]},
+            {"data": [{"cursor": 2}]},
+            {"data": []},
+        ]
 
         self.sdk._get_alerts_history_page = request
         iterator = self.sdk.iter_alerts_history(organization_id, page_size=page_size)
 
-        next(iterator)
-        next(iterator)
+        self.assertEqual(next(iterator), {"cursor": 1})
+        self.assertEqual(next(iterator), {"cursor": 2})
+        with self.assertRaises(StopIteration):
+            next(iterator)
 
         self.sdk._get_alerts_history_page.assert_has_calls(
             [
@@ -1835,13 +2065,16 @@ class TestClient(unittest.TestCase):
                 call(
                     organization_id, None, page_size=page_size, language=None, cursor=1
                 ),
+                call(
+                    organization_id, None, page_size=page_size, language=None, cursor=2
+                ),
             ]
         )
 
     def test_get_alerts_following_history_page(self):
         organization_id = "822f4225-43e9-4922-b6b8-8b0620bdb1e3"
         page_size = 100
-        language = zanshinsdk.Languages.EN_US
+        language = zanshinsdk.Language.EN_US
         cursor = "12345678"
 
         self.sdk._get_alerts_following_history_page(
@@ -1905,17 +2138,21 @@ class TestClient(unittest.TestCase):
         organization_id = "822f4225-43e9-4922-b6b8-8b0620bdb1e3"
         page_size = 1
 
-        request.return_value = {
-            "data": [{"cursor": 1}],
-        }
+        request.side_effect = [
+            {"data": [{"cursor": 1}]},
+            {"data": [{"cursor": 2}]},
+            {"data": []},
+        ]
 
         self.sdk._get_alerts_following_history_page = request
         iterator = self.sdk.iter_alerts_following_history(
             organization_id, page_size=page_size
         )
 
-        next(iterator)
-        next(iterator)
+        self.assertEqual(next(iterator), {"cursor": 1})
+        self.assertEqual(next(iterator), {"cursor": 2})
+        with self.assertRaises(StopIteration):
+            next(iterator)
 
         self.sdk._get_alerts_following_history_page.assert_has_calls(
             [
@@ -1929,12 +2166,15 @@ class TestClient(unittest.TestCase):
                 call(
                     organization_id, None, page_size=page_size, language=None, cursor=1
                 ),
+                call(
+                    organization_id, None, page_size=page_size, language=None, cursor=2
+                ),
             ]
         )
 
     def test_get_grouped_alerts_page(self):
         organization_id = "822f4225-43e9-4922-b6b8-8b0620bdb1e3"
-        order = zanshinsdk.GroupedAlertOrderOpts.SEVERITY
+        order = zanshinsdk.GroupedAlertOrder.SEVERITY
         size = 50
 
         self.sdk._get_grouped_alerts_page(organization_id, size=size, order=order)
@@ -1980,7 +2220,7 @@ class TestClient(unittest.TestCase):
     def test_get_grouped_following_alerts_page(self):
         organization_id = "822f4225-43e9-4922-b6b8-8b0620bdb1e3"
         following_ids = ["421cfe8a-1777-4000-a000-f836dfdfcfb8"]
-        order = zanshinsdk.GroupedAlertOrderOpts.SEVERITY
+        order = zanshinsdk.GroupedAlertOrder.SEVERITY
         following_tags = None
         include_empty_following_tags = None
         cursor = "eyJpZCI6IjAyYWQxOGU3LTY1ODUtNDAwMC1hMDAwLWY2YTQzMTFlYzI4NyJ9"
@@ -2253,11 +2493,11 @@ class TestClient(unittest.TestCase):
         except Exception as e:
             self.assertEqual(str(e), "Onboard doesn't support AZURE environment yet")
 
-    @unittest.skipIf("HAVE_BOTO3", "requires not have boto3")
-    def test_onboard_scan_target_aws_missing_boto3(self):
+    @patch("zanshinsdk._client.onboarding.find_spec", return_value=None)
+    def test_onboard_scan_target_aws_missing_boto3(self, find_spec):
         """
         Call onboard_scan_target without boto3 installed.
-        Skip this test unless boto3 is installed in environment.
+        Simulate a missing optional dependency without uninstalling the test runtime.
 
         :param region: str
         :param organization_id: str
@@ -2282,7 +2522,7 @@ class TestClient(unittest.TestCase):
         region = "us-east-1"
         boto3_profile = "foo"
 
-        try:
+        with self.assertRaisesRegex(ImportError, "boto3 not present"):
             self.sdk.onboard_scan_target(
                 region,
                 organization_id,
@@ -2293,10 +2533,7 @@ class TestClient(unittest.TestCase):
                 boto3_profile,
                 schedule,
             )
-        except Exception as e:
-            self.assertEqual(
-                str(e), "boto3 not present. boto3 is required to perform AWS onboard."
-            )
+        find_spec.assert_called_once_with("boto3")
 
     @unittest.skipUnless("HAVE_BOTO3", "requires boto3")
     def test_onboard_scan_target_aws_invalid_credentials_boto3_profile(self):
@@ -2486,6 +2723,8 @@ class TestClient(unittest.TestCase):
             body={
                 "name": name,
                 "kind": kind,
+                "share": {"mode": "NONE"},
+                "tags": [],
                 "schedule": {"frequency": "1d", "timeOfDay": "NIGHT"},
                 "credential": {"account": aws_account_id},
             },
@@ -2609,6 +2848,8 @@ class TestClient(unittest.TestCase):
             body={
                 "name": name,
                 "kind": kind,
+                "share": {"mode": "NONE"},
+                "tags": [],
                 "schedule": {"frequency": "1d", "timeOfDay": "NIGHT"},
                 "credential": {"account": aws_account_id},
             },
@@ -2701,3 +2942,111 @@ class TestClient(unittest.TestCase):
             call(alert_id=alert_id, page_size=page_size, page=3),
         ]
         self.sdk._get_alert_history_page.assert_has_calls(expected_calls)
+
+    def test_update_me(self):
+        self.sdk.update_me(name="User Name", picture="https://example.com/p.png")
+
+        self.sdk._request.assert_called_once_with(
+            "PUT",
+            "/me",
+            body={"name": "User Name", "picture": "https://example.com/p.png"},
+        )
+
+    def test_decline_invite(self):
+        token = "invite-token"
+
+        self.sdk.decline_invite(token)
+
+        self.sdk._request.assert_called_once_with(
+            "POST", f"/me/invites/{token}/decline"
+        )
+
+    def test_create_document(self):
+        organization_id = "822f4225-43e9-4922-b6b8-8b0620bdb1e3"
+        body = {"type": "EVENT"}
+
+        self.sdk.create_document(organization_id, body)
+
+        self.sdk._request.assert_called_once_with(
+            "POST",
+            f"/organization/{organization_id}/documents",
+            params=None,
+            body=body,
+        )
+
+    def test_create_organization_role(self):
+        organization_id = "822f4225-43e9-4922-b6b8-8b0620bdb1e3"
+        body = {"name": "Auditor", "permissions": []}
+
+        self.sdk.create_organization_role(organization_id, body)
+
+        self.sdk._request.assert_called_once_with(
+            "POST",
+            f"/organizations/{organization_id}/roles",
+            params=None,
+            body=body,
+        )
+
+    def test_get_organization_events_page(self):
+        organization_id = "822f4225-43e9-4922-b6b8-8b0620bdb1e3"
+
+        self.sdk._get_organization_events_page(
+            organization_id,
+            start="2026-10-01",
+            end="2026-10-21",
+            name="WebhookCreated",
+            cursor="cursor",
+            size=10,
+        )
+
+        self.sdk._request.assert_called_once_with(
+            "GET",
+            f"/organizations/{organization_id}/events",
+            params={
+                "size": 10,
+                "cursor": "cursor",
+                "start": "2026-10-01T00:00:00",
+                "end": "2026-10-21T00:00:00",
+                "name": "WebhookCreated",
+            },
+            body=None,
+        )
+
+    def test_create_questionnaire_element(self):
+        organization_id = "822f4225-43e9-4922-b6b8-8b0620bdb1e3"
+        questionnaire_id = "e22f4225-43e9-4922-b6b8-8b0620bdb110"
+        body = {"kind": "QUESTION"}
+
+        self.sdk.create_questionnaire_element(organization_id, questionnaire_id, body)
+
+        self.sdk._request.assert_called_once_with(
+            "POST",
+            f"/organizations/{organization_id}/questionnaires/{questionnaire_id}/elements",
+            params=None,
+            body=body,
+        )
+
+    def test_ping_organization_webhook(self):
+        organization_id = "822f4225-43e9-4922-b6b8-8b0620bdb1e3"
+        webhook_id = "e22f4225-43e9-4922-b6b8-8b0620bdb110"
+
+        self.sdk.ping_organization_webhook(organization_id, webhook_id)
+
+        self.sdk._request.assert_called_once_with(
+            "POST",
+            f"/organizations/{organization_id}/webhooks/{webhook_id}/ping",
+            params=None,
+            body=None,
+        )
+
+    def test_get_global_alert_score_summary(self):
+        body = {"filters": []}
+
+        self.sdk.get_global_alert_score_summary(body)
+
+        self.sdk._request.assert_called_once_with(
+            "POST",
+            "/summaries/alerts/scores",
+            params=None,
+            body=body,
+        )

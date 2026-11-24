@@ -4,11 +4,11 @@ from typing import Iterable, Optional, Union
 from uuid import UUID
 
 from zanshinsdk.common.enums import (
+    AlertOrder,
     AlertSeverity,
-    AlertsOrderOpts,
     AlertState,
-    Languages,
-    SortOpts,
+    Language,
+    SortOrder,
 )
 
 
@@ -81,7 +81,7 @@ def validate_base_alert_filter(
     states: Optional[Iterable[AlertState]] = None,
     severities: Optional[Iterable[AlertSeverity]] = None,
     search: Optional[str] = None,
-    lang: Optional[Languages] = None,
+    lang: Optional[Language] = None,
     opened_at_start: Optional[str] = None,
     opened_at_end: Optional[str] = None,
     resolved_at_start: Optional[str] = None,
@@ -90,8 +90,8 @@ def validate_base_alert_filter(
     created_at_end: Optional[str] = None,
     updated_at_start: Optional[str] = None,
     updated_at_end: Optional[str] = None,
-    order: Optional[AlertsOrderOpts] = None,
-    sort: Optional[SortOpts] = None,
+    order: Optional[AlertOrder] = None,
+    sort: Optional[SortOrder] = None,
 ) -> dict:
     cloned_body = deepcopy(body)
     if rules:
@@ -111,7 +111,7 @@ def validate_base_alert_filter(
             validate_class(severity, AlertSeverity).value for severity in severities
         ]
     if lang:
-        validate_class(lang, Languages)
+        validate_class(lang, Language)
         cloned_body["lang"] = lang.value
     if opened_at_start:
         cloned_body["openedAtStart"] = validate_date(opened_at_start).isoformat()
@@ -130,12 +130,12 @@ def validate_base_alert_filter(
     if updated_at_end:
         cloned_body["updatedAtEnd"] = validate_date(updated_at_end).isoformat()
     if order:
-        validate_class(order, AlertsOrderOpts)
+        validate_class(order, AlertOrder)
         cloned_body["order"] = order.value
     if search:
         validate_class(search, str)
         cloned_body["search"] = search
     if sort:
-        validate_class(sort, SortOpts)
+        validate_class(sort, SortOrder)
         cloned_body["sort"] = sort.value
     return cloned_body

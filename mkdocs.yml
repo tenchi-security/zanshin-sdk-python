@@ -4,6 +4,8 @@ theme:
 plugins:
   - mkdocstrings
 nav:
-  - Zanshin SDK Docs: index.md
-  - Installing: how-to-start.md
-  - Documentation: reference.md
+  - Home: index.md
+  - Install and authenticate: how-to-start.md
+  - Common workflows: workflows.md
+  - Scan targets: scan-targets.md
+  - API reference: reference.md
