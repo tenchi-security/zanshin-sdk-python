@@ -181,6 +181,7 @@ class TestClientFilters(unittest.TestCase):
             rules=["rule-a"],
             severities=[zanshinsdk.AlertSeverity.HIGH],
             include_empty_scan_target_tags=False,
+            scan_target_tags=["production"],
         )
         self.assertEqual(result, {"count": 3, "dry_run": False, "remaining": 0})
         self.assertEqual(self.client._request.call_count, 2)
@@ -191,7 +192,8 @@ class TestClientFilters(unittest.TestCase):
         condition = first_call.kwargs["body"]["condition"]
         self.assertEqual(condition["scanTargetIds"], [ITEM])
         self.assertEqual(condition["states"], ["OPEN"])
-        self.assertEqual(condition["severities"], [zanshinsdk.AlertSeverity.HIGH])
+        self.assertEqual(condition["severities"], ["HIGH"])
+        self.assertEqual(condition["scanTargetTags"], ["production"])
         self.assertEqual(
             condition["selection"], {"rules": ["rule-a"], "alertIds": [OTHER]}
         )
@@ -208,12 +210,16 @@ class TestClientFilters(unittest.TestCase):
         )
         self.assertEqual(result, {"count": 3, "remaining": 7})
         self.client._request.assert_called_once()
+        self.assertEqual(
+            self.client._request.call_args.kwargs["body"]["condition"],
+            {"dryRun": True, "selection": {}},
+        )
 
     def test_alert_history_and_comments_use_the_requested_page(self):
         result = self.client._get_alert_history_page(ITEM, page=2, page_size=100)
         self.assertEqual(result, {"data": [{"id": ITEM}]})
         self.client._request.assert_called_once_with(
-            "GET", f"/alerts/{ITEM}/history", params={"page": 2, "pageSize": 100}
+            "GET", f"/alerts/{ITEM}/history", params={"page": 2, "size": 100}
         )
         self.client._request.reset_mock()
         self.client._get_alert_comment_page(ITEM, cursor="next", size=25)
@@ -243,6 +249,31 @@ class TestClientFilters(unittest.TestCase):
                     self.assertEqual(
                         fetch_page.call_count, 2 if initial_cursor is None else 1
                     )
+
+    def test_history_iterators_reject_missing_continuation_cursor(self):
+        for iterator_name, page_name in (
+            ("iter_alerts_history", "_get_alerts_history_page"),
+            ("iter_alerts_following_history", "_get_alerts_following_history_page"),
+        ):
+            for value in ("", None, "  ", 0):
+                with self.subTest(iterator=iterator_name, cursor=value):
+                    fetch_page = Mock(return_value={"data": [{"cursor": value}]})
+                    setattr(self.client, page_name, fetch_page)
+                    iterator = getattr(self.client, iterator_name)(ORG)
+                    with self.assertRaisesRegex(ValueError, "continuation cursor"):
+                        next(iterator)
+                    self.assertEqual(fetch_page.call_count, 1)
+
+    def test_history_iterators_accept_top_level_continuation_cursor(self):
+        fetch_page = Mock(
+            side_effect=[
+                {"data": [{"cursor": ""}], "cursor": "next"},
+                {"data": []},
+            ]
+        )
+        self.client._get_alerts_history_page = fetch_page
+        self.assertEqual(list(self.client.iter_alerts_history(ORG)), [{"cursor": ""}])
+        self.assertEqual(fetch_page.call_args.kwargs["cursor"], "next")
 
     def test_scan_target_summaries_accept_optional_filters(self):
         self.client.get_scan_targets_following_summary(

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from json import JSONDecodeError
 from typing import Dict, Iterable, Iterator, Optional, Union
 from uuid import UUID
 
@@ -109,6 +110,69 @@ class _OrganizationEndpoints:
             f"/organizations/{validate_uuid(organization_id)}/profile",
             body=self._body_or_empty(body, required=True),
         ).json()
+
+    def update_organization_status(
+        self, organization_id: Union[UUID, str], body: Dict
+    ) -> Dict:
+        """Update an organization's status."""
+        return self._request_json(
+            "POST",
+            f"/organizations/{validate_uuid(organization_id)}/status",
+            body=self._body_or_empty(body, required=True),
+        )
+
+    def update_organization_member_profile(
+        self, organization_id: Union[UUID, str], body: Dict
+    ) -> Dict:
+        """Update the current member's profile in an organization."""
+        return self._request_json(
+            "PUT",
+            f"/organizations/{validate_uuid(organization_id)}/members/me/profile",
+            body=self._body_or_empty(body, required=True),
+        )
+
+    def accept_organization_member_invite_request(
+        self, organization_id: Union[UUID, str], user_id: Union[UUID, str], body: Dict
+    ) -> Dict:
+        """Accept a user's request to join an organization."""
+        return self._request_json(
+            "POST",
+            f"/organizations/{validate_uuid(organization_id)}/invites/requests/{validate_uuid(user_id)}/accept",
+            body=self._body_or_empty(body, required=True),
+        )
+
+    def decline_organization_member_invite_request(
+        self, organization_id: Union[UUID, str], user_id: Union[UUID, str]
+    ) -> bool:
+        """Decline a user's request to join an organization."""
+        return self._request(
+            "POST",
+            f"/organizations/{validate_uuid(organization_id)}/invites/requests/{validate_uuid(user_id)}/decline",
+        ).json()
+
+    def get_organization_notifications(self, organization_id: Union[UUID, str]) -> Dict:
+        """Get the current member's notifications."""
+        return self._request_json(
+            "GET", f"/organizations/{validate_uuid(organization_id)}/notifications"
+        )
+
+    def view_organization_notification(
+        self, organization_id: Union[UUID, str], notification_id: Union[UUID, str]
+    ) -> Dict:
+        """Mark an organization notification as viewed."""
+        return self._request_json(
+            "POST",
+            f"/organizations/{validate_uuid(organization_id)}/notifications/{validate_uuid(notification_id)}",
+        )
+
+    def delete_organization_notification(
+        self, organization_id: Union[UUID, str], notification_id: Union[UUID, str]
+    ) -> Dict:
+        """Delete an organization notification."""
+        return self._request_json(
+            "DELETE",
+            f"/organizations/{validate_uuid(organization_id)}/notifications/{validate_uuid(notification_id)}",
+        )
 
     ###################################################
     # Organization Member
@@ -633,11 +697,19 @@ class _OrganizationEndpoints:
 
     def get_organization_following_request_token(
         self, organization_id: Union[UUID, str]
-    ) -> Dict:
-        return self._request(
+    ) -> Union[Dict, str]:
+        """Return the raw UUID token, or a JSON response from older deployments."""
+        response = self._request(
             "GET",
             f"/organizations/{validate_uuid(organization_id)}/following/requests/token",
-        ).json()
+        )
+        try:
+            return response.json()
+        except JSONDecodeError:
+            try:
+                return str(UUID(response.text.strip()))
+            except ValueError:
+                raise ValueError("Invalid following request token response") from None
 
     def create_organization_following_request(
         self, organization_id: Union[UUID, str], body: Dict

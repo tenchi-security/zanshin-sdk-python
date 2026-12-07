@@ -31,7 +31,11 @@ class _AlertHistoryEndpoints:
             data = page.get("data", [])
             if len(data) == 0:
                 return
-            next_cursor = data[-1]["cursor"]
+            next_cursor = page.get("cursor") or data[-1].get("cursor")
+            if not next_cursor or (
+                isinstance(next_cursor, str) and not next_cursor.strip()
+            ):
+                raise ValueError("Invalid alert history continuation cursor")
             if next_cursor in seen_cursors:
                 raise ValueError("Repeated pagination cursor")
             seen_cursors.add(next_cursor)
@@ -172,10 +176,13 @@ class _AlertHistoryEndpoints:
         alert_id: Union[UUID, str],
         page: Optional[int] = 1,
         page_size: Optional[int] = 100,
+        cursor: Optional[str] = None,
     ) -> Dict:
         validate_int(page, min_value=1, required=True)
-        validate_int(page_size, min_value=100, required=True)
-        params = {"page": page, "pageSize": page_size}
+        validate_int(page_size, min_value=1, max_value=1000, required=True)
+        params = {"page": page, "size": page_size}
+        if cursor is not None:
+            params["cursor"] = validate_class(cursor, str)
         return self._request(
             "GET", f"/alerts/{validate_uuid(alert_id)}/history", params=params
         ).json()
@@ -195,6 +202,18 @@ class _AlertHistoryEndpoints:
         page = self._get_alert_history_page(
             alert_id=alert_id, page_size=page_size, page=1
         )
+
+        if page.get("cursor") is not None and page["cursor"] != "":
+
+            def fetch_cursor_page(size, cursor=None):
+                if cursor is None:
+                    return page
+                return self._get_alert_history_page(
+                    alert_id=alert_id, page_size=size, page=1, cursor=cursor
+                )
+
+            yield from self._paginate(fetch_cursor_page, size=page_size)
+            return
 
         yield from page.get("data", [])
         for page_number in range(

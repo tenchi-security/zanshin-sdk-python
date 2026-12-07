@@ -457,7 +457,7 @@ class TestAPIContract(unittest.TestCase):
             (
                 "get_organization_webhook_metrics",
                 (ORG, ITEM),
-                "POST",
+                "GET",
                 base + "/metrics",
                 None,
             ),

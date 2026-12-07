@@ -17,7 +17,10 @@ import httpx
 from zanshinsdk._client.account import _AccountEndpoints
 from zanshinsdk._client.alert_history import _AlertHistoryEndpoints
 from zanshinsdk._client.alerts import _AlertEndpoints
+from zanshinsdk._client.businesses import _BusinessEndpoints
 from zanshinsdk._client.documents import _DocumentEndpoints
+from zanshinsdk._client.incidents import _IncidentEndpoints
+from zanshinsdk._client.oauth import _OAuthEndpoints
 from zanshinsdk._client.onboarding import _OnboardingEndpoints
 from zanshinsdk._client.organizations import _OrganizationEndpoints
 from zanshinsdk._client.questionnaires import _QuestionnaireEndpoints
@@ -105,7 +108,10 @@ class Client(
     _ScanTargetEndpoints,
     _AlertEndpoints,
     _AlertHistoryEndpoints,
+    _BusinessEndpoints,
     _DocumentEndpoints,
+    _IncidentEndpoints,
+    _OAuthEndpoints,
     _QuestionnaireEndpoints,
     _WebhookEndpoints,
     _SummaryEndpoints,

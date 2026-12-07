@@ -2,6 +2,7 @@ import inspect
 import os
 import re
 import unittest
+from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
 
 from zanshinsdk import Client
@@ -27,18 +28,23 @@ RESOURCE_SOURCES = {
     "questionnaire_schedule_id": ("iter_questionnaire_schedules", "id"),
     "questionnaire_version": ("iter_questionnaire_versions", "version"),
     "assessment_id": ("iter_assessments", "id"),
+    "incident_id": ("iter_incidents", "id"),
+    "suggestion_id": ("iter_scan_target_suggestions", "id"),
+    "business_id": ("iter_businesses", "id"),
     "question_id": ("iter_assessment_questions", "id"),
     "webhook_id": ("iter_organization_webhooks", "id"),
 }
 
 READ_METHODS = (
     "get_me",
+    "get_invite_request",
     "iter_invites",
     "get_invite",
     "iter_api_keys",
     "iter_organizations",
     "get_organization",
     "get_organization_profile",
+    "get_organization_notifications",
     "iter_organization_members",
     "get_organization_member",
     "iter_organization_members_invites",
@@ -61,6 +67,8 @@ READ_METHODS = (
     "get_organization_role",
     "iter_organization_scan_targets",
     "get_organization_scan_target",
+    "iter_scan_target_suggestions",
+    "get_scan_target_suggestion",
     "iter_organization_scan_target_tags",
     "get_scan_target_oauth_link",
     "get_scan_target_group_oauth_link",
@@ -85,6 +93,7 @@ READ_METHODS = (
     "iter_alerts_following_history",
     "iter_alert_history",
     "get_attachment",
+    "get_attachment_summary",
     "get_attachment_deprecated",
     "iter_documents",
     "get_document",
@@ -99,6 +108,7 @@ READ_METHODS = (
     "iter_questionnaire_version_elements",
     "iter_assessments",
     "get_assessment",
+    "get_assessment_grade",
     "get_assessment_history",
     "get_assessment_question_history",
     "iter_assessment_elements",
@@ -127,16 +137,31 @@ READ_METHODS = (
     "iter_organization_webhooks",
     "get_organization_webhook",
     "get_organization_webhook_metrics",
+    "iter_businesses",
+    "get_business",
+    "iter_incidents",
+    "get_incident",
+    "iter_following_incidents",
+    "iter_following_organization_incidents",
+    "get_following_incident",
 )
+
+# These calls need an explicit provider/target choice or may initiate AI work.
+LIVE_READ_EXCLUSIONS = {
+    "get_oauth_link": "Requires an explicitly selected target",
+    "get_provider_oauth_link": "Requires an explicitly selected provider and target",
+    "get_assessment_question_summary": "May initiate AI generation",
+}
 
 # Some read operations use POST search bodies rather than GET.
 READ_POST_PATH = re.compile(
     r"^/(?:"
-    r"summaries/alerts/scores|alerts/history(?:/following)?|"
+    r"businesses/search|summaries/alerts/scores|alerts/history(?:/following)?|"
     r"organizations/[^/]+/(?:"
     r"(?:followings/|followers/)?summaries/[a-z/]+|"
     r"(?:followings/|followers/)?alerts(?:/rules)?|"
-    r"assessments|summary/assessments|webhooks/[^/]+/metrics"
+    r"assessments|summary/assessments|"
+    r"incidents|followings/(?:[^/]+/)?incidents"
     r"))$"
 )
 
@@ -182,8 +207,8 @@ class TestLiveOrganizations(unittest.TestCase):
             self.assertNotIn(marker, requests, "Pagination repeated a request")
             requests.append(marker)
             response = original_request(http_method, path, **kwargs)
-            payload = response.json()
             if "size" in arguments or "page_size" in arguments:
+                payload = response.json()
                 # Direct arrays are unpaginated responses supported by the SDK.
                 if isinstance(payload, list) and "size" in arguments:
                     return response
@@ -258,8 +283,27 @@ class TestLiveOrganizations(unittest.TestCase):
     def _argument(self, method_name, name):
         if name == "organization_id":
             return self._organization_id()
+        if name == "search_term":
+            value = os.getenv("ZANSHIN_LIVE_BUSINESS_SEARCH_TERM")
+            if not value:
+                self.skipTest(
+                    "Set ZANSHIN_LIVE_BUSINESS_SEARCH_TERM to search businesses"
+                )
+            return value
         if name == "body":
-            return {}
+            if method_name == "iter_assessments":
+                return {"questionnaireIds": [], "statuses": [], "senderIds": []}
+            body = {}
+            if method_name.endswith("_summary"):
+                if "_overtime_" in method_name:
+                    today = datetime.now(timezone.utc).date()
+                    body["dates"] = [
+                        (today - timedelta(days=1)).isoformat(),
+                        today.isoformat(),
+                    ]
+                if "_compliance_" in method_name:
+                    body["compliance"] = {"id": "ciscontrols", "version": "8.0"}
+            return body
         if name == "attachment_id":
             value = os.getenv("ZANSHIN_LIVE_ATTACHMENT_ID")
             if not value:
@@ -267,6 +311,8 @@ class TestLiveOrganizations(unittest.TestCase):
                     "Set ZANSHIN_LIVE_ATTACHMENT_ID to test existing attachments"
                 )
             return value
+        if name == "incident_id" and method_name == "get_following_incident":
+            return self._resource("iter_following_organization_incidents")
         if name == "token":
             source = (
                 "iter_invites"
@@ -324,6 +370,10 @@ class TestLiveOrganizations(unittest.TestCase):
             arguments["page_size"] = (
                 100 if method_name == "iter_alert_history" else PAGE_SIZE
             )
+        if "body" in parameters and (
+            method_name.endswith("_summary") or method_name == "iter_assessments"
+        ):
+            arguments["body"] = self._argument(method_name, "body")
         return arguments
 
     def _check_method(self, method_name):
@@ -332,7 +382,12 @@ class TestLiveOrganizations(unittest.TestCase):
         if method_name.startswith("iter_"):
             self.assertIsInstance(result, list)
             return
-        if method_name in (
+        if method_name == "get_organization_following_request_token":
+            self.assertTrue(
+                isinstance(result, dict) or (isinstance(result, str) and bool(result)),
+                "Expected a token string or JSON object",
+            )
+        elif method_name in (
             "get_event_names",
             "get_assessment_history",
             "get_assessment_question_history",

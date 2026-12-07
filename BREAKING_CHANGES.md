@@ -1,5 +1,14 @@
 # Breaking changes
 
+## Document creation and webhook metrics routes
+
+`create_document()` now posts to `/organizations/{organizationId}/documents`
+instead of the singular `/organization/...` path.
+`get_organization_webhook_metrics()` now uses GET instead of POST, matching the
+current OpenAPI specification.
+Alert history now sends its page size as the `size` query parameter rather than
+`pageSize`, and follows cursor-based responses when supplied by the API.
+
 ## Consistent enum names
 
 The public enum names now use singular nouns and descriptive `Order` suffixes:

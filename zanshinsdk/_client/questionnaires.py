@@ -8,6 +8,32 @@ from zanshinsdk.common.validators import validate_class, validate_int, validate_
 
 
 class _QuestionnaireEndpoints:
+    def get_assessment_grade(
+        self, organization_id: Union[UUID, str], assessment_id: Union[UUID, str]
+    ) -> Dict:
+        """Get the grade of an assessment."""
+        return self._request_json(
+            "GET", self._assessment_path(organization_id, assessment_id, "/grade")
+        )
+
+    def get_assessment_question_summary(
+        self,
+        organization_id: Union[UUID, str],
+        assessment_id: Union[UUID, str],
+        question_id: Union[UUID, str],
+        body: Dict,
+    ) -> Dict:
+        """Generate a summary of an assessment question's answer."""
+        return self._request_json(
+            "POST",
+            self._assessment_path(
+                organization_id,
+                assessment_id,
+                f"/questions/{validate_uuid(question_id)}/summary",
+            ),
+            body=self._body_or_empty(body, required=True),
+        )
+
     ###################################################
     # Questionnaires
     ###################################################

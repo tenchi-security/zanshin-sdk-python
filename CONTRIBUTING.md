@@ -41,6 +41,10 @@ requiring it to appear in the sampled list. Optionally set
 `ZANSHIN_LIVE_ORGANIZATION_NAME` to verify its expected name. Without an ID,
 the suite searches the first two pages by this name (default: Nice Rock).
 The suite also includes account and global reads.
+Overtime summaries send yesterday's and today's UTC dates, and compliance
+summaries select the `ciscontrols` framework version `8.0` to satisfy required
+request filters. Assessment discovery supplies the required `questionnaireIds`
+and `statuses` arrays and samples received assessments using `senderIds: []`.
 Lists fetch at most two pages each, normally with two items per
 page; individual alert history requires at least 100 items per page. Endpoints
 without SDK pagination support make one request and may return larger lists.
@@ -58,9 +62,21 @@ the dependent test is skipped with a reason; the suite never creates fixtures.
 If the organization is not in the sampled organization pages, set
 `ZANSHIN_LIVE_ORGANIZATION_ID` to its ID. Attachment reads require
 `ZANSHIN_LIVE_ATTACHMENT_ID`, since the SDK has no attachment-list method.
+Business search and dependent reads require `ZANSHIN_LIVE_BUSINESS_SEARCH_TERM`.
+Generic and provider-specific OAuth links and AI-generated question summaries are excluded
+from the live suite because they require an explicit target or may initiate work.
 Shared parent-list samples are cached for dependent reads during one run.
 
 Do not enable these tests for the ordinary unit-test or coverage run. They
 require an explicitly authorized account and can read sensitive account and
 organization data. They do not print response bodies, follow returned download
 or OAuth URLs, or execute create, update, delete, scan, or acceptance operations.
+
+## Live disposable-resource tests
+
+`zanshinsdk/tests/test_live_write_resources.py` creates, updates, and deletes
+uniquely named contacts, roles, and webhooks. It requires explicit authorization
+and `ZANSHIN_LIVE_WRITE_TESTS=1`, `ZANSHIN_API_KEY`, `ZANSHIN_API_URL`, and
+`ZANSHIN_LIVE_ORGANIZATION_ID`. The role grants no permissions and the webhook
+uses an `.invalid` address and a unique, nonexistent event. Cleanup runs even when a
+test fails; a cleanup failure or uncertain creation must be investigated.

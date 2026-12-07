@@ -21,6 +21,12 @@ class _DocumentEndpoints:
     def get_attachment(self, attachment_id: Union[UUID, str]) -> Dict:
         return self._request_json("GET", f"/attachments/{validate_uuid(attachment_id)}")
 
+    def get_attachment_summary(self, attachment_id: Union[UUID, str]) -> Dict:
+        """Get the AI-generated summary of an attachment."""
+        return self._request_json(
+            "GET", f"/attachments/{validate_uuid(attachment_id)}/summary"
+        )
+
     def create_attachment_deprecated(self, body: Dict) -> Dict:
         return self._request_json(
             "POST", "/attachment", body=self._body_or_empty(body, required=True)
@@ -46,7 +52,7 @@ class _DocumentEndpoints:
     def create_document(self, organization_id: Union[UUID, str], body: Dict) -> Dict:
         return self._request_json(
             "POST",
-            f"/organization/{validate_uuid(organization_id)}/documents",
+            f"/organizations/{validate_uuid(organization_id)}/documents",
             body=self._body_or_empty(body, required=True),
         )
 

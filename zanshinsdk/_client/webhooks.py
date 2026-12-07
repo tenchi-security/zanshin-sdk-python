@@ -73,7 +73,7 @@ class _WebhookEndpoints:
         self, organization_id: Union[UUID, str], webhook_id: Union[UUID, str]
     ) -> Dict:
         return self._request_json(
-            "POST",
+            "GET",
             f"/organizations/{validate_uuid(organization_id)}/webhooks/{validate_uuid(webhook_id)}/metrics",
         )
 

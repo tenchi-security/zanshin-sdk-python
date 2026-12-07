@@ -1320,6 +1320,7 @@ class TestClient(unittest.TestCase):
     def test_iter_organization_scan_target_scans_request(self):
         organization_id = "822f4225-43e9-4922-b6b8-8b0620bdb1e3"
         scan_target_id = "e22f4225-43e9-4922-b6b8-8b0620bdb110"
+        self.sdk._request.return_value.json.return_value = {"data": []}
 
         try:
             next(
@@ -1333,6 +1334,7 @@ class TestClient(unittest.TestCase):
         self.sdk._request.assert_called_once_with(
             "GET",
             f"/organizations/{organization_id}/scantargets/{scan_target_id}/scans",
+            params={"size": 1000},
         )
 
     @patch("zanshinsdk.client.isfile")
@@ -2969,7 +2971,7 @@ class TestClient(unittest.TestCase):
 
         self.sdk._request.assert_called_once_with(
             "POST",
-            f"/organization/{organization_id}/documents",
+            f"/organizations/{organization_id}/documents",
             params=None,
             body=body,
         )

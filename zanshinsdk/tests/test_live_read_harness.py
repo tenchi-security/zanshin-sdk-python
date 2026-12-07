@@ -1,5 +1,7 @@
+import json
 import os
 import unittest
+from datetime import datetime, timezone
 from unittest.mock import patch
 
 import httpx
@@ -7,6 +9,7 @@ import httpx
 from zanshinsdk import Client
 from zanshinsdk.tests import test_live_organizations as live_reads
 from zanshinsdk.tests.test_live_organizations import (
+    LIVE_READ_EXCLUSIONS,
     READ_METHODS,
     READ_POST_PATH,
 )
@@ -46,7 +49,8 @@ class TestLiveReadHarness(unittest.TestCase):
             for name in dir(Client)
             if name.startswith(("get_", "iter_")) and callable(getattr(Client, name))
         }
-        self.assertEqual(set(READ_METHODS), methods)
+        self.assertEqual(set(READ_METHODS) | set(LIVE_READ_EXCLUSIONS), methods)
+        self.assertFalse(set(READ_METHODS) & set(LIVE_READ_EXCLUSIONS))
         self.assertEqual(len(READ_METHODS), len(set(READ_METHODS)))
 
     def test_every_registered_method_reaches_a_read_only_route(self):
@@ -102,6 +106,57 @@ class TestLiveReadHarness(unittest.TestCase):
         self.assertEqual(len(self.requests), 2)
         self.assertNotIn("cursor", self.requests[0].url.params)
         self.assertEqual(self.requests[1].url.params["cursor"], "second")
+
+    def test_overtime_summaries_send_required_filters(self):
+        self.install_transport(lambda request: httpx.Response(200, json={}))
+        methods = [name for name in READ_METHODS if name.endswith("_overtime_summary")]
+        with (
+            patch.dict(os.environ, {"ZANSHIN_LIVE_ORGANIZATION_ID": ORGANIZATION_ID}),
+            patch.object(live_reads, "datetime") as clock,
+        ):
+            clock.now.return_value = datetime(2026, 1, 2, tzinfo=timezone.utc)
+            for name in methods:
+                with self.subTest(method=name):
+                    self.checks._check_method(name)
+                    body = json.loads(self.requests[-1].content)
+                    expected = {"dates": ["2026-01-01", "2026-01-02"]}
+                    if "compliance" in name:
+                        expected["compliance"] = {
+                            "id": "ciscontrols",
+                            "version": "8.0",
+                        }
+                    self.assertEqual(body, expected)
+
+    def test_compliance_detail_summaries_send_required_framework(self):
+        self.install_transport(lambda request: httpx.Response(200, json={}))
+        with patch.dict(os.environ, {"ZANSHIN_LIVE_ORGANIZATION_ID": ORGANIZATION_ID}):
+            for name in (
+                "get_compliance_detail_summary",
+                "get_following_compliance_detail_summary",
+            ):
+                with self.subTest(method=name):
+                    self.checks._check_method(name)
+                    self.assertEqual(
+                        json.loads(self.requests[-1].content),
+                        {"compliance": {"id": "ciscontrols", "version": "8.0"}},
+                    )
+
+    def test_assessments_send_required_filters_and_select_received_assessments(self):
+        self.install_transport(lambda request: httpx.Response(200, json={"data": []}))
+        with patch.dict(os.environ, {"ZANSHIN_LIVE_ORGANIZATION_ID": ORGANIZATION_ID}):
+            self.checks._check_method("iter_assessments")
+        self.assertEqual(
+            json.loads(self.requests[0].content),
+            {"questionnaireIds": [], "statuses": [], "senderIds": []},
+        )
+
+    def test_following_token_accepts_raw_uuid_response(self):
+        self.install_transport(
+            lambda request: httpx.Response(200, text=ORGANIZATION_ID)
+        )
+        with patch.dict(os.environ, {"ZANSHIN_LIVE_ORGANIZATION_ID": ORGANIZATION_ID}):
+            self.checks._check_method("get_organization_following_request_token")
+        self.assertEqual(len(self.requests), 1)
 
     def test_short_listing_stops_naturally(self):
         self.install_transport(lambda request: httpx.Response(200, json={"data": []}))
@@ -285,6 +340,7 @@ class TestLiveReadHarness(unittest.TestCase):
                 {
                     "ZANSHIN_LIVE_ORGANIZATION_ID": ORGANIZATION_ID,
                     "ZANSHIN_LIVE_ATTACHMENT_ID": RESOURCE_ID,
+                    "ZANSHIN_LIVE_BUSINESS_SEARCH_TERM": "fixture",
                 },
             ),
             patch.object(self.checks, "_sample", side_effect=sample),

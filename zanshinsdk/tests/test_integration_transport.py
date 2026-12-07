@@ -132,6 +132,31 @@ class TestIntegrationTransport(unittest.TestCase):
         self.assertEqual(request.url.params["cursor"], "opaque/next")
         self.assertEqual(request.url.params["return"], "https://elsewhere.test")
 
+    def test_following_request_token_supports_raw_uuid_and_json_responses(self):
+        for response, expected in (
+            (httpx.Response(200, text=ORGANIZATION), ORGANIZATION),
+            (httpx.Response(200, json=ORGANIZATION), ORGANIZATION),
+            (httpx.Response(200, json={"token": ORGANIZATION}), {"token": ORGANIZATION}),
+        ):
+            with self.subTest(format=response.headers.get("content-type")):
+                self.reply = lambda request, response=response: response
+                self.assertEqual(
+                    self.client.get_organization_following_request_token(ORGANIZATION),
+                    expected,
+                )
+
+    def test_following_request_token_rejects_malformed_non_json_response(self):
+        self.reply = lambda request: httpx.Response(200, text="invalid-private-token")
+        with self.assertRaisesRegex(
+            ValueError, "^Invalid following request token response$"
+        ):
+            self.client.get_organization_following_request_token(ORGANIZATION)
+
+    def test_following_request_token_preserves_http_failures(self):
+        self.reply = lambda request: httpx.Response(403, text=ORGANIZATION)
+        with self.assertRaises(httpx.HTTPStatusError):
+            self.client.get_organization_following_request_token(ORGANIZATION)
+
     def test_query_arguments_are_data_not_authority_or_path(self):
         self.client.request(
             "GET",

@@ -86,6 +86,10 @@ class _AccountEndpoints:
     def request_invite_access(self) -> Dict:
         return self._request("POST", "/me/invites/requests").json()
 
+    def get_invite_request(self) -> Dict:
+        """Get the current user's organization invitation request."""
+        return self._request("GET", "/me/invites/requests").json()
+
     ###################################################
     # Account API key
     ###################################################

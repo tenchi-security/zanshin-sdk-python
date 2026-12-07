@@ -783,46 +783,44 @@ class _AlertEndpoints:
         rules: Optional[Iterable[str]] = None,
         severities: Optional[Iterable[str]] = None,
         include_empty_scan_target_tags: Optional[bool] = None,
+        scan_target_tags: Optional[Iterable[str]] = None,
     ) -> Dict:
+        condition = {
+            "dryRun": validate_class(dry_run, bool),
+            "selection": {},
+        }
+        if scan_target_ids is not None:
+            condition["scanTargetIds"] = [
+                validate_uuid(scan_target_id) for scan_target_id in scan_target_ids
+            ]
+        if scan_target_tags is not None:
+            condition["scanTargetTags"] = [
+                validate_class(tag, str) for tag in scan_target_tags
+            ]
+        if states is not None:
+            condition["states"] = [
+                validate_class(item, AlertState).value for item in states
+            ]
+        if severities is not None:
+            condition["severities"] = [
+                validate_class(severity, AlertSeverity).value for severity in severities
+            ]
+        if rules is not None:
+            condition["selection"]["rules"] = [
+                validate_class(rule, str) for rule in rules
+            ]
+        if alert_ids is not None:
+            condition["selection"]["alertIds"] = [
+                validate_uuid(alert_id) for alert_id in alert_ids
+            ]
+        if include_empty_scan_target_tags is not None:
+            condition["includeEmptyScanTargetTags"] = validate_class(
+                include_empty_scan_target_tags, bool
+            )
         body = {
             "state": validate_class(state, AlertState).value,
             "comment": validate_class(comment, str),
-            "condition": {
-                "dryRun": validate_class(dry_run, bool),
-                "scanTargetIds": (
-                    [
-                        validate_uuid(scan_target_id)
-                        for scan_target_id in scan_target_ids
-                    ]
-                    if scan_target_ids
-                    else None
-                ),
-                "states": (
-                    [validate_class(state, AlertState).value for state in states]
-                    if states
-                    else None
-                ),
-                "severities": (
-                    [validate_class(severity, AlertSeverity) for severity in severities]
-                    if severities
-                    else None
-                ),
-                "selection": {
-                    "rules": (
-                        [validate_class(rule, str) for rule in rules] if rules else None
-                    ),
-                    "alertIds": (
-                        [validate_uuid(alert_id) for alert_id in alert_ids]
-                        if alert_ids
-                        else None
-                    ),
-                },
-                "includeEmptyScanTargetTags": (
-                    validate_class(include_empty_scan_target_tags, bool)
-                    if include_empty_scan_target_tags is not None
-                    else None
-                ),
-            },
+            "condition": condition,
         }
 
         responses = []

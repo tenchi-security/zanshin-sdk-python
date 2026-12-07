@@ -331,6 +331,74 @@ class _ScanTargetEndpoints:
             f"{validate_uuid(scan_target_id)}/check",
         ).json()
 
+    def request_organization_scan_target_deletion(
+        self,
+        organization_id: Union[UUID, str],
+        scan_target_id: Union[UUID, str],
+        body: Dict,
+    ) -> bool:
+        """Request review of a scan target deletion."""
+        return self._request(
+            "POST",
+            f"/organizations/{validate_uuid(organization_id)}/scantargets/"
+            f"{validate_uuid(scan_target_id)}/request/delete",
+            body=self._body_or_empty(body, required=True),
+        ).json()
+
+    def create_scan_target_suggestion(
+        self,
+        organization_id: Union[UUID, str],
+        following_id: Union[UUID, str],
+        body: Dict,
+    ) -> Dict:
+        """Suggest a scan target to a followed organization."""
+        return self._request_json(
+            "POST",
+            f"/organizations/{validate_uuid(organization_id)}/followings/"
+            f"{validate_uuid(following_id)}/scantargets/suggestions",
+            body=self._body_or_empty(body, required=True),
+        )
+
+    def _get_scan_target_suggestions_page(
+        self,
+        organization_id: Union[UUID, str],
+        cursor: Optional[str] = None,
+        size: int = 1000,
+    ) -> Dict:
+        return self._request_json(
+            "GET",
+            f"/organizations/{validate_uuid(organization_id)}/scantargets/suggestions",
+            params=self._page_params(cursor=cursor, size=size),
+        )
+
+    def iter_scan_target_suggestions(
+        self, organization_id: Union[UUID, str], size: int = 1000
+    ) -> Iterator[Dict]:
+        """Iterate over scan target suggestions for an organization."""
+        return self._paginate(
+            self._get_scan_target_suggestions_page,
+            organization_id=organization_id,
+            size=size,
+        )
+
+    def get_scan_target_suggestion(
+        self, organization_id: Union[UUID, str], suggestion_id: Union[UUID, str]
+    ) -> Dict:
+        """Get a scan target suggestion."""
+        return self._request_json(
+            "GET",
+            f"/organizations/{validate_uuid(organization_id)}/scantargets/suggestions/{validate_uuid(suggestion_id)}",
+        )
+
+    def decline_scan_target_suggestion(
+        self, organization_id: Union[UUID, str], suggestion_id: Union[UUID, str]
+    ) -> bool:
+        """Decline a scan target suggestion."""
+        return self._request(
+            "POST",
+            f"/organizations/{validate_uuid(organization_id)}/scantargets/suggestions/{validate_uuid(suggestion_id)}/decline",
+        ).json()
+
     ###################################################
     # Scan Target OAuth
     ###################################################
@@ -414,24 +482,32 @@ class _ScanTargetEndpoints:
     # Organization Scan Target Scan
     ###################################################
 
+    def _get_organization_scan_target_scans_page(
+        self,
+        organization_id: Union[UUID, str],
+        scan_target_id: Union[UUID, str],
+        cursor: Optional[str] = None,
+        size: int = 1000,
+    ) -> Dict:
+        return self._request(
+            "GET",
+            f"/organizations/{validate_uuid(organization_id)}/scantargets/"
+            f"{validate_uuid(scan_target_id)}/scans",
+            params=self._page_params(cursor=cursor, size=size),
+        ).json()
+
     def iter_organization_scan_target_scans(
-        self, organization_id: Union[UUID, str], scan_target_id: Union[UUID, str]
+        self,
+        organization_id: Union[UUID, str],
+        scan_target_id: Union[UUID, str],
+        size: int = 1000,
     ) -> Iterator[Dict]:
-        """
-        Iterates over the scan of a scan target.
-        <https://api.zanshin.tenchisecurity.com/#operation/getOrganizationScanTargetScans>
-        :param organization_id: the ID of the organization
-        :param scan_target_id: the ID of the scan target
-        :return: an iterator over the JSON decoded scans
-        """
-        yield from (
-            self._request(
-                "GET",
-                f"/organizations/{validate_uuid(organization_id)}/scantargets/"
-                f"{validate_uuid(scan_target_id)}/scans",
-            )
-            .json()
-            .get("data", [])
+        """Iterate over all pages of a scan target's scan history."""
+        return self._paginate(
+            self._get_organization_scan_target_scans_page,
+            organization_id=organization_id,
+            scan_target_id=scan_target_id,
+            size=size,
         )
 
     def get_organization_scan_target_scan(
